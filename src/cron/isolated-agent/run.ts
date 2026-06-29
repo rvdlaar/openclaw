@@ -23,11 +23,12 @@ import {
   getAgentRunContext,
   releaseAgentRunContext,
 } from "../../infra/agent-events.js";
-import { emitTrustedDiagnosticEvent, isDiagnosticsEnabled } from "../../infra/diagnostic-events.js";
+import { isDiagnosticsEnabled } from "../../infra/diagnostic-events.js";
 import {
   createChildDiagnosticTraceContext,
   freezeDiagnosticTraceContext,
 } from "../../infra/diagnostic-trace-context.js";
+import { emitTrustedModelUsageDiagnosticEvent } from "../../infra/model-usage-events.js";
 import {
   resolveSourceDeliveryOutcome,
   type SourceDeliveryOutcome,
@@ -1045,8 +1046,7 @@ async function finalizeCronRun(params: {
         promptTokens,
         usage,
       });
-      emitTrustedDiagnosticEvent({
-        type: "model.usage",
+      emitTrustedModelUsageDiagnosticEvent({
         ...(finalRunResult.diagnosticTrace
           ? {
               trace: freezeDiagnosticTraceContext(

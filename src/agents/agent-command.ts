@@ -26,8 +26,9 @@ import {
   registerAgentRunContext,
   withAgentRunLifecycleGeneration,
 } from "../infra/agent-events.js";
-import { isDiagnosticsEnabled, emitTrustedDiagnosticEvent } from "../infra/diagnostic-events.js";
+import { isDiagnosticsEnabled } from "../infra/diagnostic-events.js";
 import { formatErrorMessage } from "../infra/errors.js";
+import { emitTrustedModelUsageDiagnosticEvent } from "../infra/model-usage-events.js";
 import {
   resolveAgentDeliveryPlan,
   resolveAgentOutboundTarget,
@@ -2496,8 +2497,7 @@ function emitIngressModelUsageDiagnostic(
     ? estimateUsageCost({ usage, cost: costConfig })
     : undefined;
 
-  emitTrustedDiagnosticEvent({
-    type: "model.usage",
+  emitTrustedModelUsageDiagnosticEvent({
     sessionKey: opts.sessionKey,
     sessionId: agentMeta.sessionId,
     channel: ingressDiagnosticChannel(opts),

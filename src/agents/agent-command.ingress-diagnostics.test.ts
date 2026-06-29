@@ -11,7 +11,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  emitTrustedDiagnosticEvent: vi.fn(),
+  emitTrustedModelUsageDiagnosticEvent: vi.fn(),
   isDiagnosticsEnabled: vi.fn(),
   getRuntimeConfig: vi.fn(),
   hasNonzeroUsage: vi.fn(),
@@ -25,10 +25,13 @@ vi.mock("../infra/diagnostic-events.js", async () => {
   );
   return {
     ...actual,
-    emitTrustedDiagnosticEvent: mocks.emitTrustedDiagnosticEvent,
     isDiagnosticsEnabled: mocks.isDiagnosticsEnabled,
   };
 });
+
+vi.mock("../infra/model-usage-events.js", () => ({
+  emitTrustedModelUsageDiagnosticEvent: mocks.emitTrustedModelUsageDiagnosticEvent,
+}));
 
 vi.mock("../utils/usage-format.js", () => ({
   resolveModelCostConfig: (...args: Array<unknown>) => mocks.resolveModelCostConfig(...args),
@@ -156,10 +159,9 @@ describe("emitIngressModelUsageDiagnostic", () => {
 
     testing.emitIngressModelUsageDiagnostic(result, opts);
 
-    expect(mocks.emitTrustedDiagnosticEvent).toHaveBeenCalledTimes(1);
-    const event = mocks.emitTrustedDiagnosticEvent.mock.calls[0]?.[0];
+    expect(mocks.emitTrustedModelUsageDiagnosticEvent).toHaveBeenCalledTimes(1);
+    const event = mocks.emitTrustedModelUsageDiagnosticEvent.mock.calls[0]?.[0];
     expect(event).toMatchObject({
-      type: "model.usage",
       sessionKey: "agent:main:main",
       sessionId: "sess-abc",
       channel: "api",
@@ -185,7 +187,7 @@ describe("emitIngressModelUsageDiagnostic", () => {
 
     testing.emitIngressModelUsageDiagnostic(result, opts);
 
-    expect(mocks.emitTrustedDiagnosticEvent).not.toHaveBeenCalled();
+    expect(mocks.emitTrustedModelUsageDiagnosticEvent).not.toHaveBeenCalled();
   });
 
   it("does not emit when agentMeta is missing", () => {
@@ -199,7 +201,7 @@ describe("emitIngressModelUsageDiagnostic", () => {
 
     testing.emitIngressModelUsageDiagnostic(result, opts);
 
-    expect(mocks.emitTrustedDiagnosticEvent).not.toHaveBeenCalled();
+    expect(mocks.emitTrustedModelUsageDiagnosticEvent).not.toHaveBeenCalled();
   });
 
   it("does not emit when usage is zero", () => {
@@ -209,7 +211,7 @@ describe("emitIngressModelUsageDiagnostic", () => {
 
     testing.emitIngressModelUsageDiagnostic(result, opts);
 
-    expect(mocks.emitTrustedDiagnosticEvent).not.toHaveBeenCalled();
+    expect(mocks.emitTrustedModelUsageDiagnosticEvent).not.toHaveBeenCalled();
   });
 
   it("resolves channel from runContext when available", () => {
@@ -221,8 +223,8 @@ describe("emitIngressModelUsageDiagnostic", () => {
 
     testing.emitIngressModelUsageDiagnostic(result, opts);
 
-    expect(mocks.emitTrustedDiagnosticEvent).toHaveBeenCalledTimes(1);
-    const event = mocks.emitTrustedDiagnosticEvent.mock.calls[0]?.[0];
+    expect(mocks.emitTrustedModelUsageDiagnosticEvent).toHaveBeenCalledTimes(1);
+    const event = mocks.emitTrustedModelUsageDiagnosticEvent.mock.calls[0]?.[0];
     expect(event.channel).toBe("discord");
   });
 
@@ -232,8 +234,8 @@ describe("emitIngressModelUsageDiagnostic", () => {
 
     testing.emitIngressModelUsageDiagnostic(result, opts);
 
-    expect(mocks.emitTrustedDiagnosticEvent).toHaveBeenCalledTimes(1);
-    const event = mocks.emitTrustedDiagnosticEvent.mock.calls[0]?.[0];
+    expect(mocks.emitTrustedModelUsageDiagnosticEvent).toHaveBeenCalledTimes(1);
+    const event = mocks.emitTrustedModelUsageDiagnosticEvent.mock.calls[0]?.[0];
     expect(event.channel).toBe("http");
   });
 
@@ -249,8 +251,8 @@ describe("emitIngressModelUsageDiagnostic", () => {
       config: expect.any(Object) as unknown,
     });
     expect(mocks.estimateUsageCost).toHaveBeenCalled();
-    expect(mocks.emitTrustedDiagnosticEvent).toHaveBeenCalledTimes(1);
-    const event = mocks.emitTrustedDiagnosticEvent.mock.calls[0]?.[0];
+    expect(mocks.emitTrustedModelUsageDiagnosticEvent).toHaveBeenCalledTimes(1);
+    const event = mocks.emitTrustedModelUsageDiagnosticEvent.mock.calls[0]?.[0];
     expect(event.costUsd).toBe(0.001);
   });
 
@@ -267,8 +269,8 @@ describe("emitIngressModelUsageDiagnostic", () => {
 
     testing.emitIngressModelUsageDiagnostic(result, opts);
 
-    expect(mocks.emitTrustedDiagnosticEvent).toHaveBeenCalledTimes(1);
-    const event = mocks.emitTrustedDiagnosticEvent.mock.calls[0]?.[0];
+    expect(mocks.emitTrustedModelUsageDiagnosticEvent).toHaveBeenCalledTimes(1);
+    const event = mocks.emitTrustedModelUsageDiagnosticEvent.mock.calls[0]?.[0];
     expect(event.usage).toMatchObject({
       input: 100,
       output: 50,
@@ -294,8 +296,8 @@ describe("emitIngressModelUsageDiagnostic", () => {
 
     testing.emitIngressModelUsageDiagnostic(result, opts);
 
-    expect(mocks.emitTrustedDiagnosticEvent).toHaveBeenCalledTimes(1);
-    const event = mocks.emitTrustedDiagnosticEvent.mock.calls[0]?.[0];
+    expect(mocks.emitTrustedModelUsageDiagnosticEvent).toHaveBeenCalledTimes(1);
+    const event = mocks.emitTrustedModelUsageDiagnosticEvent.mock.calls[0]?.[0];
     expect(event.context).toEqual({ limit: 128000 });
   });
 });
