@@ -438,16 +438,15 @@ describe("authorizeSlackSystemEventSender", () => {
     });
   });
 
-  it("allows senders without channel context when no allowFrom is configured", async () => {
+  it("denies senders without channel context when no allowFrom is configured", async () => {
     const result = await authorizeSlackSystemEventSender({
       ctx: makeAuthorizeCtx(),
       senderId: "U_ANYONE",
     });
 
     expect(result).toEqual({
-      allowed: true,
-      channelType: "channel",
-      channelName: undefined,
+      allowed: false,
+      reason: "sender-not-allowlisted",
     });
   });
 });
@@ -601,7 +600,7 @@ describe("authorizeSlackSystemEventSender interactiveEvent", () => {
     });
   });
 
-  it("keeps interactive no-channel events open when no allowFrom is configured", async () => {
+  it("denies interactive no-channel events when no allowFrom is configured", async () => {
     const result = await authorizeSlackSystemEventSender({
       ctx: makeAuthorizeCtx(),
       senderId: "U_ANYONE",
@@ -610,9 +609,8 @@ describe("authorizeSlackSystemEventSender interactiveEvent", () => {
     });
 
     expect(result).toEqual({
-      allowed: true,
-      channelType: "channel",
-      channelName: undefined,
+      allowed: false,
+      reason: "sender-not-allowlisted",
     });
   });
 

@@ -42,7 +42,9 @@ export function createSlackSystemEventTestHarness(overrides?: SlackSystemEventTe
         }
       : undefined,
     groupPolicy: "open",
-    allowFrom: overrides?.allowFrom ?? [],
+    // Valid open policy requires "*"; empty allowFrom previously synthesized "*" in
+    // system-event auth and hid pairing/allowlist bypasses in these harnesses.
+    allowFrom: overrides?.allowFrom ?? ["*"],
     allowNameMatching: false,
     reactionMode: overrides?.reactionMode ?? "all",
     reactionAllowlist: overrides?.reactionAllowlist ?? [],

@@ -2746,7 +2746,7 @@ describe("registerSlackInteractionEvents", () => {
     expect(enqueueSystemEventMock).not.toHaveBeenCalled();
   });
 
-  it("keeps no-channel modal events open when allowFrom is unset", async () => {
+  it("blocks no-channel modal events when allowFrom is unset", async () => {
     enqueueSystemEventMock.mockClear();
     const { ctx, getViewHandler } = createContext({ allowFrom: [] });
     registerSlackInteractionEvents({ ctx: ctx as never });
@@ -2769,7 +2769,7 @@ describe("registerSlackInteractionEvents", () => {
     } as never);
 
     expect(ack).toHaveBeenCalled();
-    expect(enqueueSystemEventMock).toHaveBeenCalledTimes(1);
+    expect(enqueueSystemEventMock).not.toHaveBeenCalled();
   });
 
   it("captures modal input labels and picker values across block types", async () => {

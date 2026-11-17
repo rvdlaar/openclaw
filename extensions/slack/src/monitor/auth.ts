@@ -341,14 +341,32 @@ export async function authorizeSlackBotRoomMessage(params: {
   return false;
 }
 
-function wildcardWhenOpen(entries: readonly string[]): string[] {
-  return entries.length > 0 ? [...entries] : ["*"];
-}
-
 function slackIngressConversationKind(
   channelType: SlackIngressChannelType,
 ): "direct" | "group" | "channel" {
   return channelType === "im" ? "direct" : channelType === "mpim" ? "group" : "channel";
+}
+
+function resolveSlackSystemEventDmPolicy(
+  dmPolicy: SlackMonitorContext["dmPolicy"],
+): "open" | "pairing" | "allowlist" | "disabled" {
+  if (dmPolicy === "disabled" || dmPolicy === "open" || dmPolicy === "allowlist") {
+    return dmPolicy;
+  }
+  // Default matches Slack account resolution: unset/unknown → pairing (fail closed).
+  return "pairing";
+}
+
+function resolveSlackSystemEventDmAllowFrom(params: {
+  dmPolicy: "open" | "pairing" | "allowlist" | "disabled";
+  ownerAllowFromLower: readonly string[];
+}): string[] {
+  // Never synthesize "*" from an empty allowFrom. That previously forced interactive and
+  // system DM events open under pairing/allowlist, bypassing trigger authorization.
+  if (params.dmPolicy === "open") {
+    return params.ownerAllowFromLower.includes("*") ? [...params.ownerAllowFromLower] : [];
+  }
+  return [...params.ownerAllowFromLower];
 }
 
 export async function resolveSlackCommandIngress(params: {
@@ -423,6 +441,13 @@ async function decideSlackSystemIngress(params: {
       ? params.ownerAllowFromLower.filter((entry) => entry !== "*")
       : params.ownerAllowFromLower;
   const hasAnyCommandAllowlist = ownerAllowFrom.length > 0 || channelUsersConfigured;
+  const dmPolicy = isDirectMessage
+    ? resolveSlackSystemEventDmPolicy(params.ctx.dmPolicy)
+    : "disabled";
+  const dmAllowFrom = resolveSlackSystemEventDmAllowFrom({
+    dmPolicy,
+    ownerAllowFromLower: params.ownerAllowFromLower,
+  });
   const groupAllowFrom = (() => {
     if (isDirectMessage) {
       return [];
@@ -433,7 +458,26 @@ async function decideSlackSystemIngress(params: {
     if (channelUsersConfigured) {
       return channelUsers;
     }
-    return params.channelId ? ["*"] : wildcardWhenOpen(params.ownerAllowFromLower);
+    // Channel rooms stay open to members when no per-user allowlist is configured;
+    // the channel allowlist gate is enforced by isChannelAllowed before this path.
+    // No-channel interactive/system events fail closed unless allowFrom is configured.
+    if (params.channelId) {
+      return ["*"];
+    }
+    return ownerAllowFrom.length > 0 ? [...ownerAllowFrom] : [];
+  })();
+  const groupPolicy = (() => {
+    if (params.interactiveEvent && hasAnyCommandAllowlist) {
+      return "open";
+    }
+    if (channelUsersConfigured || (!params.channelId && ownerAllowFrom.length > 0)) {
+      return "allowlist";
+    }
+    // Empty no-channel allowFrom must not become groupPolicy=open.
+    if (!params.channelId) {
+      return "allowlist";
+    }
+    return "open";
   })();
   const result = await createSlackIngressResolver(params.ctx).message({
     subject: createSlackIngressSubject({
@@ -449,18 +493,13 @@ async function decideSlackSystemIngress(params: {
       authMode: params.interactiveEvent && hasAnyCommandAllowlist ? "command" : "inbound",
       mayPair: false,
     },
-    dmPolicy: isDirectMessage ? "open" : "disabled",
-    groupPolicy:
-      params.interactiveEvent && hasAnyCommandAllowlist
-        ? "open"
-        : channelUsersConfigured || (!params.channelId && params.ownerAllowFromLower.length > 0)
-          ? "allowlist"
-          : "open",
+    dmPolicy,
+    groupPolicy,
     policy: {
       groupAllowFromFallbackToAllowFrom: false,
       mutableIdentifierMatching: params.ctx.allowNameMatching ? "enabled" : "disabled",
     },
-    allowFrom: isDirectMessage ? wildcardWhenOpen(params.ownerAllowFromLower) : ownerAllowFrom,
+    allowFrom: isDirectMessage ? dmAllowFrom : ownerAllowFrom,
     groupAllowFrom,
     command:
       params.interactiveEvent && hasAnyCommandAllowlist
@@ -482,8 +521,9 @@ export async function authorizeSlackSystemEventSender(params: {
   channelType?: string | null;
   expectedSenderId?: string;
   /** When true, requires expectedSenderId, rejects ambiguous channel types,
-   *  and applies interactive-only owner allowFrom checks without changing the
-   *  open-by-default channel behavior when no allowlists are configured. */
+   *  and applies interactive-only owner allowFrom checks. Channel rooms without
+   *  per-user allowlists stay open to members; DM/no-channel events honor
+   *  dmPolicy/allowFrom and fail closed when those lists are empty. */
   interactiveEvent?: boolean;
 }): Promise<SlackSystemEventAuthorization> {
   const senderId = params.senderId?.trim();
